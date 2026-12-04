@@ -1,3 +1,7 @@
+<p align="center">
+  <img src=".github/assets/banner.jpg" alt="CREA-DF ART Banner" width="100%">
+</p>
+
 # CREA-DF ART
 
 Extensão para **Google Chrome** e **Microsoft Edge** (Manifest V3) com **Painel Lateral (Side Panel)** voltada à automação do preenchimento de formulários de **ART no portal do CREA-DF**, extraindo dados diretamente de mensagens de texto (WhatsApp/Teams com informações de DSEI e Aldeias) e convertendo coordenadas geográficas automaticamente.
