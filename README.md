@@ -46,3 +46,7 @@ Extensão para **Google Chrome** e **Microsoft Edge** (Manifest V3) com **Painel
 ## 🔒 Privacidade
 
 Todo o processamento de texto, conversão de coordenadas e preenchimento de formulários ocorre **100% localmente** no navegador do usuário, sem envio de dados a servidores externos. Consulte o arquivo [PRIVACY.md](PRIVACY.md) para detalhes completos sobre permissões e armazenamento local.
+
+## 📄 Licença
+
+Este projeto está licenciado sob a **GNU General Public License v3.0 (GPLv3)** - consulte o arquivo [LICENSE](LICENSE) para mais detalhes. Qualquer projeto derivado deve manter a atribuição de autoria e permanecer sob código aberto.
