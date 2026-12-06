@@ -209,6 +209,12 @@
     let clean = addr.trim();
     let bairro = '';
 
+    // Strip trailing ", Cidade/UF" or "- Cidade - UF" (e.g. ", Itaituba/PA.")
+    const cityUfMatch = clean.match(/[,;\-\s]+([^,;\-\/\n]+?)\s*[\/\-]\s*([A-Za-z]{2})\.?\s*$/);
+    if (cityUfMatch && normalizeUF(cityUfMatch[2])) {
+      clean = clean.slice(0, cityUfMatch.index).trim();
+    }
+
     const bairroMatch = clean.match(/[,;\-\s]+bairro\s*[:\-]?\s*([^,;\n]+?)\.?\s*$/i);
     if (bairroMatch) {
       bairro = bairroMatch[1].trim();
@@ -251,7 +257,7 @@
   function findValue(entries, patterns) {
     for (const pat of patterns) {
       for (const entry of entries) {
-        if (pat.test(entry.key)) return entry.val;
+        if (pat.test(entry.key) && entry.val) return entry.val;
       }
     }
     return '';
@@ -263,11 +269,14 @@
   function parseSingleObraEntries(entries, fallbackAldeia = '') {
     const oCepLine = findValue(entries, [/^CEP\b/]);
     const obraCep = extractCEP(oCepLine);
+    const oEndLine = findValue(entries, [/^ENDERECO\b/, /^LOGRADOURO\b/]);
 
     let obraCidade = findValue(entries, [/^CIDADE\b/, /^MUNICIPIO\b/]);
     let obraUf = normalizeUF(findValue(entries, [/^UF\b/, /^ESTADO\b/]));
-    if (!obraCidade || !obraUf) {
-      const munMatch = oCepLine.match(/([^/()\n]+?)\s*\/\s*([^/()\n]+)/i);
+    const cityUfSources = [oCepLine, oEndLine].filter(Boolean);
+    for (const src of cityUfSources) {
+      if (obraCidade && obraUf) break;
+      const munMatch = src.match(/([^/,()\n]+?)\s*\/\s*([^/()\n.]+)\.?\s*$/i);
       if (munMatch) {
         if (!obraCidade) {
           obraCidade = munMatch[1].trim().replace(/^(?:munic[ií]pio|cidade)\s+(?:de\s+)?/i, '').trim();
@@ -302,17 +311,24 @@
   function splitObraEntryBlocks(obraLines) {
     const blocks = [];
     let current = [];
-    let hasName = false;
+    let seenAldeia = false;
+    let seenEndereco = false;
     let hasCep = false;
+    let hasCoord = false;
 
     const flush = () => {
       if (current.length > 0) {
         blocks.push(current);
         current = [];
-        hasName = false;
+        seenAldeia = false;
+        seenEndereco = false;
         hasCep = false;
+        hasCoord = false;
       }
     };
+
+    const ALDEIA_KEY_RE = /^(?:NOME\s+(?:DA\s+)?ALDEIA|ALDEIA)\b/;
+    const END_KEY_RE = /^(?:LOGRADOURO|ENDERECO|LOCAL)\b/;
 
     for (const rawLine of obraLines) {
       const line = rawLine.trim();
@@ -321,7 +337,7 @@
 
       const norm = stripAccents(line).toUpperCase().trim();
       if (OBRA_HEADER_RE.test(norm) && line.indexOf(':') === -1) {
-        if (hasName || hasCep) flush();
+        if (seenAldeia || seenEndereco || hasCep || hasCoord) flush();
         continue;
       }
 
@@ -331,18 +347,31 @@
         const val = line.slice(colonIdx + 1).trim();
 
         if (/^(?:\d+|[A-Z])[º°o.]*\s*(?:ENDERECO|ALDEIA)\b/.test(key) && !val) {
-          if (hasName || hasCep) flush();
+          if (seenAldeia || seenEndereco || hasCep || hasCoord) flush();
           continue;
         }
 
-        if (OBRA_NAME_KEY_RE.test(key) && hasName) {
-          flush();
-        } else if (/^CEP\b/.test(key) && hasCep && hasName) {
+        if (/^(?:OBJETO(?:\s+DO\s+PROJETO)?|AREA(?:\s+CONSTRUIDA)?)\b/.test(key)) {
+          continue;
+        }
+
+        const isAldeiaKey = ALDEIA_KEY_RE.test(key);
+        const isEndKey = END_KEY_RE.test(key);
+        const isCepKey = /^CEP\b/.test(key);
+        const isCoordKey = /LATITUDE|COORDENADA|LAT\s*\/\s*LON/.test(key);
+
+        if (
+          (isAldeiaKey && (seenAldeia || hasCoord)) ||
+          (isEndKey && (seenEndereco || hasCoord)) ||
+          (isCepKey && (hasCep || hasCoord))
+        ) {
           flush();
         }
 
-        if (OBRA_NAME_KEY_RE.test(key) && val) hasName = true;
-        if (/^CEP\b/.test(key) && extractCEP(val)) hasCep = true;
+        if (isAldeiaKey && val) seenAldeia = true;
+        if (isEndKey && val) seenEndereco = true;
+        if (isCepKey && extractCEP(val)) hasCep = true;
+        if (isCoordKey && val) hasCoord = true;
 
         current.push({ key, val, raw: line });
       }
